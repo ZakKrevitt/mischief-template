@@ -1,0 +1,22 @@
+{
+  "name": "mischief-template",
+  "version": "0.1.0",
+  "description": "The shared client and layout for tbc/mischief-1 starter kits on OpenRouter",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "test-run": "tsx scripts/test-run.ts",
+    "probe": "tsx scripts/probe.ts",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "check-keys": "bash scripts/check-keys.sh",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

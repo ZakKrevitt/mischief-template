@@ -1,0 +1,89 @@
+# mischief-template
+
+A small, dependency-free TypeScript client for [tbc/mischief-1](https://openrouter.ai/tbc/mischief-1) on OpenRouter, and the shared layout for the mischief starter kits. Give it a photo and a motion prompt; get back a 3 or 5 second clip, with the cost and time of the run.
+
+<!-- Hero GIF goes here after the first test run. -->
+
+## Copy for AI
+
+```text
+Add image-to-video generation to this project using tbc/mischief-1 on OpenRouter.
+Use https://github.com/ZakKrevitt/mischief-template as the reference implementation,
+especially src/mischief.ts (copy it in as-is) and AGENTS.md (the API facts and limits).
+mischief is image to video only: it needs one start image (first frame), is 16:9 only,
+and returns 3 or 5 second clips at 480p or 720p with no audio.
+The API is async: POST /api/v1/videos, poll the returned polling_url until status is
+completed, then download /api/v1/videos/{id}/content?index=0.
+Read the key from OPENROUTER_API_KEY in .env and never hardcode it.
+Show the cost and wall time of each run (usage.cost on the completed job).
+Never retry a submit automatically: each submit is a paid generation.
+```
+
+## Quickstart
+
+Needs Node 20.12 or newer. ffmpeg is optional (for GIF previews).
+
+```bash
+git clone https://github.com/ZakKrevitt/mischief-template && cd mischief-template
+npm install
+cp .env.example .env        # then paste your key from openrouter.ai/settings/keys
+npm run test-run            # animates the first image in samples/
+```
+
+Options:
+
+```bash
+npm run test-run -- samples/street.jpg --resolution 720p --duration 3 --seed 7
+npm run test-run -- --prompt "slow push in, steam rising from the cup"
+```
+
+## Use the client
+
+```ts
+import { generate } from "./src/mischief.ts";
+
+const clip = await generate({
+  image: "samples/street.jpg",        // path, https URL, data URL or bytes
+  prompt: "slow dolly left, people walking past",
+  duration: 5,                        // 3 or 5
+  resolution: "480p",                 // 480p or 720p
+});
+// clip.video is the MP4, clip.costUsd and clip.wallTimeMs are the bill
+```
+
+`submit`, `poll` and `download` are exported too, for apps that store the job id and check back later.
+
+## What it costs
+
+| Clip | Cost |
+| --- | --- |
+| 3 s at 480p | $0.015 |
+| 5 s at 480p | $0.025 |
+| 5 s at 720p | $0.05 |
+
+Every run prints the cost reported by OpenRouter and the wall time, and appends them to `media/runs.jsonl`.
+
+## When not to use it
+
+mischief is for fast, cheap drafts: trying many motions on one image, previews, loops. It does not do text to video, portrait output, audio, clips longer than 5 seconds or anything above 720p. For the final take, use [Seedance](https://openrouter.ai/bytedance/seedance-2.0) on OpenRouter with the same start frame and prompt.
+
+## Layout
+
+```text
+src/mischief.ts       the client: submit, poll, download, cost, budget, concurrency
+scripts/test-run.ts   one sample through mischief, writes media/ and a cost log
+scripts/probe.ts      test calls that confirm the API facts in AGENTS.md
+scripts/check-keys.sh key check, also the pre-push hook
+samples/              start images (16:9)
+media/                clips and GIFs from test runs
+AGENTS.md             API facts and rules for coding agents
+PROMPT.md             the Copy for AI prompt
+```
+
+## Keys
+
+The key lives only in `.env`, which git ignores. `npm install` turns on a pre-push hook that refuses to push anything that looks like a key, in the files or in history. Run it by hand with `npm run check-keys`.
+
+## License
+
+MIT
