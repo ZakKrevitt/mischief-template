@@ -1,6 +1,6 @@
 # House style: ink and flat colour
 
-The visual direction for mischief sample clips. Later kits can reuse it. The image model follows the line, colour, cast, texture and set rules from the prompt. The finish is described in the prompt too, but it is applied exactly by `npm run finish -- <clip>` (see `scripts/finish.sh`), because no image model reproduces it to the pixel.
+The visual direction for mischief sample clips. Later kits can reuse it. The image model follows the line, colour, cast, texture and set rules from the prompt. The finish is described in the prompt too. The scripted finish pass (`npm run finish -- <clip>`, see `scripts/finish.sh`) is optional and off by default: nothing runs it automatically, and the committed sample clips are raw mischief output. Use it only when you want the softer old-print look.
 
 ## Line
 
@@ -34,7 +34,7 @@ Every noun in the script gets a visual. Money, letters, weapons, food and animal
 
 Give each lead at least five heads: neutral, blink, anger, smug or joy, shock. Add grief or fear if the story needs them. Open mouths are fully drawn: lip rim, dark interior, tongue, both rows of teeth one by one, gums on a grin. When a mouth opens, the jaw really drops and the chin, jowls and beard go with it. Shock is big lilac discs with pinprick pupils. Anger is small pupils, brows driven down, flared nostrils.
 
-## Finish
+## Finish (optional)
 
 Run every frame through an old-cartoon pass: soften the ink by about 1 px, then an unsharp pass (radius 5, 60 percent) so each stroke gets a faint pale rim. Add slow, slight mottling to flat fills. Blur the colour channels more than brightness and shift them 2 px off-register. Gentle bloom, warm tone, blacks lifted to deep brown, a light vignette, fine grain in brightness only. Fills stay smooth.
 
