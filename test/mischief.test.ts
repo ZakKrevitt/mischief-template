@@ -97,13 +97,49 @@ test("estimateCostUsd uses the per-second price", () => {
 test("budget asks once above the confirm line and stops at the hard stop", async () => {
   let asked = 0;
   const budget = createBudget({ confirmAboveUsd: 1, hardStopUsd: 2, confirm: () => (asked++, true) });
-  await budget.approve(1.5);
-  await budget.approve(1.5);
-  assert.equal(asked, 1);
-  budget.reserve(1.5).settle(1.2);
+  const first = await budget.approve(1.5);
+  first.close();
+  const second = await budget.approve(1.5);
+  assert.equal(asked, 1, "asked once per session");
+  budget.reserve(1.5, second).settle(1.2);
   assert.equal(budget.spentUsd, 1.2);
   assert.throws(() => budget.reserve(1), /hard stop/);
   await assert.rejects(createBudget({ confirmAboveUsd: 1 }).approve(2), /not confirmed/);
+});
+
+test("approve() commits the whole batch, so overlapping batches are counted together", async () => {
+  let asked = 0;
+  const budget = createBudget({ confirmAboveUsd: 5, hardStopUsd: 8, confirm: () => (asked++, true) });
+  const a = await budget.approve(4); // under the confirm line on its own
+  assert.equal(budget.committedUsd, 4);
+  const b = await budget.approve(3); // 7 together: asks, even though nothing is reserved yet
+  assert.equal(asked, 1);
+  await assert.rejects(budget.approve(2), /hard stop/, "9 committed would pass the hard stop");
+  // Every approved clip can still reserve: none is refused later.
+  for (let i = 0; i < 4; i++) budget.reserve(1, a).settle(1);
+  for (let i = 0; i < 3; i++) budget.reserve(1, b).settle(1);
+  assert.equal(budget.spentUsd, 7);
+  assert.equal(budget.committedUsd, 0);
+});
+
+test("a declined approval commits nothing, and close() returns unused spend", async () => {
+  const budget = createBudget({ confirmAboveUsd: 1, confirm: () => false });
+  await assert.rejects(budget.approve(2), /not confirmed/);
+  assert.equal(budget.committedUsd, 0);
+  const batch = await budget.approve(0.9);
+  budget.reserve(0.3, batch).release();
+  assert.equal(batch.remainingUsd, 0.6);
+  batch.close();
+  assert.equal(budget.committedUsd, 0);
+  assert.equal(budget.spentUsd, 0);
+});
+
+test("concurrent approvals both count before either confirm() resolves", async () => {
+  const seen: number[] = [];
+  const budget = createBudget({ confirmAboveUsd: 5, confirm: async (total) => (seen.push(total), await new Promise((r) => setTimeout(r, 5)), true) });
+  await Promise.all([budget.approve(4), budget.approve(4)]);
+  assert.equal(budget.committedUsd, 8);
+  assert.ok(seen.includes(8), "the second approval saw the first one's commitment");
 });
 
 test("reserve refuses to cross the confirm line without approve()", () => {
