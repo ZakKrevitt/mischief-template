@@ -21,7 +21,8 @@ Steps:
 3. Scenes: one 16:9 still per scene from an image model, then a mischief clip (5 s, 480p),
    held or looped to fit the narration.
 4. Narration with a speech model, one file per section. Captions: transcribe the narration
-   with verbose_json word timestamps (or align the script text to it) and write an SRT.
+   with verbose_json word timestamps (or align the script text to it) and write an SRT. If the model returns no
+   timestamps, time captions from each section's narration file length, split by sentence.
 5. ffmpeg assembles visuals to the narration timing, adds the captions, and writes the MP4.
 Show the script and diagrams for review before any paid step.
 Before writing code, check the current model ids, parameters and prices; do not trust
@@ -32,11 +33,17 @@ base64 input_audio). Video: GET /api/v1/videos/models.
 Known to work on 2026-12-01: stills with google/gemini-3-pro-image through
 /api/v1/chat/completions, modalities ["image","text"], image_config {"aspect_ratio":"16:9"}
 (4K only on google/gemini-3-pro-image-preview); music with google/lyria-3-clip-preview
-through /api/v1/chat/completions, streamed, modalities ["text","audio"], $0.04 per 30 s clip
-(the model list shows its price as 0; the real price is in the description); final takes with
-bytedance/seedance-2.0, about $0.76 for 5 s at 720p, through the same async video API.
+through /api/v1/chat/completions with stream: true, modalities ["text","audio"] and
+audio {"format":"pcm16"}; base64 audio arrives in choices[0].delta.audio.data, so decode each
+chunk on its own and join the bytes. It came back as MP3 despite asking for pcm16: check the
+magic bytes, and wrap headerless PCM as 48 kHz stereo WAV. $0.04 per 30 s clip (the model list
+shows its price as 0; the real price is in the description). Final takes with
+bytedance/seedance-2.0: 4 to 15 s only (no 3 s), about $0.76 for 5 s at 720p, through the same
+async video API.
 Listed but not tested by the kit authors: elevenlabs/eleven-v4-turbo (speech) and
-elevenlabs/scribe-v2 (transcription).
+elevenlabs/scribe-v2 (transcription). The transcription request shape (base64 input_audio,
+verbose_json with segment or word timestamps) is from the docs and also untested: if the
+model returns no timestamps, fall back as the steps below say.
 mischief limits: image to video only, every clip needs a start image AND a prompt.
 16:9 only (other shapes are center-cropped), 3 or 5 s, 480p (832x480) or 720p (1280x720),
 16 fps, no audio, no last_frame, seed not repeatable. The async video API: POST

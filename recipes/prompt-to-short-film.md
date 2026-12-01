@@ -20,12 +20,14 @@ Steps, each one a separate command or button so the user can stop and edit betwe
    user can regenerate any one before going on.
 3. Previews: 2 mischief takes per shot at 480p. The user stars one per shot.
 4. Voice: narration with a text-to-speech model, one file per line, and measure each line's
-   length so the shot timing follows the voice.
+   length so the shot timing follows the voice. When a line runs past its clip, hold the clip's
+   last frame or split the shot in two; never stretch the clip.
 5. Score: a 30 s music clip (or the user's own track), looped or trimmed under the cut.
 6. Cut: ffmpeg joins the starred takes in order, lays narration and music underneath (duck the
    music under speech), and writes an MP4.
 7. Finals: the user marks up to 3 hero shots; send each one's start frame and exact motion
-   prompt to Seedance at 720p, ask before every final, and swap the finals into the cut.
+   prompt to Seedance at 720p for at least 4 s (Seedance has no 3 s), trim the final to the
+   shot's length, ask before every final, and swap the finals into the cut.
 Before writing code, check the current model ids, parameters and prices; do not trust
 ids from memory. Stills: GET /api/v1/models?output_modalities=image. Speech: GET
 /api/v1/audio/speech/models (POST /api/v1/audio/speech, OpenAI compatible). Transcription:
@@ -34,11 +36,17 @@ base64 input_audio). Video: GET /api/v1/videos/models.
 Known to work on 2026-12-01: stills with google/gemini-3-pro-image through
 /api/v1/chat/completions, modalities ["image","text"], image_config {"aspect_ratio":"16:9"}
 (4K only on google/gemini-3-pro-image-preview); music with google/lyria-3-clip-preview
-through /api/v1/chat/completions, streamed, modalities ["text","audio"], $0.04 per 30 s clip
-(the model list shows its price as 0; the real price is in the description); final takes with
-bytedance/seedance-2.0, about $0.76 for 5 s at 720p, through the same async video API.
+through /api/v1/chat/completions with stream: true, modalities ["text","audio"] and
+audio {"format":"pcm16"}; base64 audio arrives in choices[0].delta.audio.data, so decode each
+chunk on its own and join the bytes. It came back as MP3 despite asking for pcm16: check the
+magic bytes, and wrap headerless PCM as 48 kHz stereo WAV. $0.04 per 30 s clip (the model list
+shows its price as 0; the real price is in the description). Final takes with
+bytedance/seedance-2.0: 4 to 15 s only (no 3 s), about $0.76 for 5 s at 720p, through the same
+async video API.
 Listed but not tested by the kit authors: elevenlabs/eleven-v4-turbo (speech) and
-elevenlabs/scribe-v2 (transcription).
+elevenlabs/scribe-v2 (transcription). The transcription request shape (base64 input_audio,
+verbose_json with segment or word timestamps) is from the docs and also untested: if the
+model returns no timestamps, fall back as the steps below say.
 mischief limits: image to video only, every clip needs a start image AND a prompt.
 16:9 only (other shapes are center-cropped), 3 or 5 s, 480p (832x480) or 720p (1280x720),
 16 fps, no audio, no last_frame, seed not repeatable. The async video API: POST

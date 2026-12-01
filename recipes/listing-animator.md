@@ -11,7 +11,7 @@ Build a listing animator in this project using tbc/mischief-1 on OpenRouter: the
 a set of property photos, each becomes a slow camera move, and the app shows them as a gallery
 and exports a 30 s slideshow MP4 with crossfades.
 Use https://github.com/ZakKrevitt/mischief-store as the reference implementation, especially
-src/mischief.ts (copy it in as-is), its 16:9 framing, and AGENTS.md.
+src/mischief.ts (copy it in as-is), its 16:9 framing (src/app/canvas.ts), and AGENTS.md.
 Prompts: camera moves only, never changes to the property. Offer a short list (slow push in,
 slow drift left, slow drift right, gentle crane up) and append to every prompt: "the room and
 everything in it stay exactly the same; only the camera moves; no new objects".

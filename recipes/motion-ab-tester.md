@@ -9,7 +9,7 @@ Tier B, prompt only. Reference repo: [mischief-store](https://github.com/ZakKrev
 ```text
 Build a motion A/B tester for product pages in this project using tbc/mischief-1 on OpenRouter.
 Use https://github.com/ZakKrevitt/mischief-store as the reference implementation, especially
-src/mischief.ts (copy it in as-is), its 16:9 framing of product photos, and AGENTS.md.
+src/mischief.ts (copy it in as-is), its 16:9 framing of product photos (src/app/canvas.ts), and AGENTS.md.
 Step 1, generate: for each product image, make up to 10 motion variants from a list of short
 prompts (slow push in, slow orbit, gentle turntable, light sweep, fabric breeze, and so on),
 3 s at 480p, as loops (ping-pong or a 0.5 s crossfade with ffmpeg, because mischief has no

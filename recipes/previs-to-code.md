@@ -16,8 +16,10 @@ ffmpeg and send them with the prompt to a vision chat model on OpenRouter, askin
 scene plan: camera position and path, a few planes or boxes for the main layers (foreground,
 subject, background) with their depth, and which layer gets which texture. Then generate a
 Three.js page from that plan: each layer is a plane with a VideoTexture from a mischief loop
-(or the still), the camera follows the planned path, and the scene runs in a plain HTML file
-with no build step. The result is a blockout to iterate on, not a match of the clip: say so in
+(or the still), the camera follows the planned path, and the scene is a plain HTML page with
+no build step, served by a static server (for example npx serve): opened as a file:// page,
+the browser treats the videos as cross-origin and WebGL refuses the textures. Say so in the
+README. The result is a blockout to iterate on, not a match of the clip: say so in
 the UI.
 mischief limits: image to video only, every clip needs a start image AND a prompt. Output is
 16:9 only (other shapes are center-cropped), 3 or 5 s, 480p (832x480) or 720p (1280x720),

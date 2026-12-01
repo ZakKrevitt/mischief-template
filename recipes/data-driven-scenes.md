@@ -17,9 +17,9 @@ set of buckets (clear, cloudy, rain, storm, fog, snow, windy) times day or night
 prompt per bucket in a config file the user can edit.
 Cost control is the whole design: generate a clip only once per city and bucket, cache it
 (file or blob storage, keyed by a hash of image, prompt and settings), and serve the cached
-loop to every visitor. Never generate on a page view. A cron job or the first request in a new
-bucket triggers one generation, with a lock so two requests cannot pay twice. Show the still
-until the clip is ready.
+loop to every visitor. A page view never waits on or pays for a generation: a cache miss enqueues
+one job (with a lock, so two requests cannot pay twice), or a cron job fills the buckets ahead.
+Show the still until the clip is ready.
 Make each clip 5 s at 480p and loop it by ping-pong or a 0.5 s crossfade (mischief has no
 last_frame). Pad the photo to 16:9 first if needed (mischief center-crops other shapes).
 mischief limits: image to video only, every clip needs a start image AND a prompt. 16:9 only,

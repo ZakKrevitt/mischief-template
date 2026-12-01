@@ -20,7 +20,7 @@ Per character:
    fixed; render every line to OGG or MP3. Cache by a hash of text and voice.
 3. Portrait: one 16:9 portrait from an image model with a shared style line for the whole
    cast (or the user's art padded to 16:9), then mischief loops for neutral, happy, angry,
-   sad and surprised, 3 s at 480p, looped by ping-pong. The user stars one per mood.
+   sad and surprised, 2 takes each at 3 s 480p, looped by ping-pong. The user stars one per mood.
 4. Export: a folder per character with audio, loops (WebM and MP4) and a manifest mapping each
    line to its audio file and mood loop. Build a static preview page that plays a line with
    its loop.
@@ -32,11 +32,17 @@ base64 input_audio). Video: GET /api/v1/videos/models.
 Known to work on 2026-12-01: stills with google/gemini-3-pro-image through
 /api/v1/chat/completions, modalities ["image","text"], image_config {"aspect_ratio":"16:9"}
 (4K only on google/gemini-3-pro-image-preview); music with google/lyria-3-clip-preview
-through /api/v1/chat/completions, streamed, modalities ["text","audio"], $0.04 per 30 s clip
-(the model list shows its price as 0; the real price is in the description); final takes with
-bytedance/seedance-2.0, about $0.76 for 5 s at 720p, through the same async video API.
+through /api/v1/chat/completions with stream: true, modalities ["text","audio"] and
+audio {"format":"pcm16"}; base64 audio arrives in choices[0].delta.audio.data, so decode each
+chunk on its own and join the bytes. It came back as MP3 despite asking for pcm16: check the
+magic bytes, and wrap headerless PCM as 48 kHz stereo WAV. $0.04 per 30 s clip (the model list
+shows its price as 0; the real price is in the description). Final takes with
+bytedance/seedance-2.0: 4 to 15 s only (no 3 s), about $0.76 for 5 s at 720p, through the same
+async video API.
 Listed but not tested by the kit authors: elevenlabs/eleven-v4-turbo (speech) and
-elevenlabs/scribe-v2 (transcription).
+elevenlabs/scribe-v2 (transcription). The transcription request shape (base64 input_audio,
+verbose_json with segment or word timestamps) is from the docs and also untested: if the
+model returns no timestamps, fall back as the steps below say.
 mischief limits: image to video only, every clip needs a start image AND a prompt.
 16:9 only (other shapes are center-cropped), 3 or 5 s, 480p (832x480) or 720p (1280x720),
 16 fps, no audio, no last_frame, seed not repeatable. The async video API: POST
@@ -52,7 +58,7 @@ Never retry a paid submit automatically.
 
 ## Cost of a typical run
 
-Per character: 1 portrait about $0.14, 5 loops at 3 s 480p $0.08, 30 voiced lines usually under $0.20, dialogue a cent or two. About $0.40 per character. Prices from OpenRouter on 2026-12-01; check the current ones.
+Per character: 1 portrait about $0.14, 10 takes at 3 s 480p $0.15, 30 voiced lines usually under $0.20, dialogue a cent or two. About $0.50 per character. Prices from OpenRouter on 2026-12-01; check the current ones.
 
 ## Watch out
 
