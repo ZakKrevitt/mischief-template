@@ -23,9 +23,10 @@ orbit, wind in the hair). Keep motion small around faces.
 Wall: a grid of loops (ping-pong, since mischief has no last_frame) that adds each new one as
 it lands, with a placeholder while it renders (about 20 s).
 Operator page: session spend, a hard cap set before the event (default $20), clips in flight
-(at most 3), and a pause button. Use createBudget and createBatchGuard from src/mischief.ts: call approve(cap) when the
-operator sets the cap (reserve() refuses to cross $5 without it), and persist spend to disk so
-a server restart mid-event does not reset it.
+(at most 3), and a pause button. Use createBudget and createBatchGuard from src/mischief.ts: create the budget with
+hardStopUsd set to the operator's cap (approve() alone is not a limit), call approve(cap) once
+so reserve() does not stop at the $5 confirm line, pass that approval to every reserve(), and
+persist spend to disk so a server restart mid-event does not reset it.
 Storage: keep photos and clips only for the event, then delete them; never keep the signed
 OpenRouter URLs.
 mischief limits: image to video only, every clip needs a start image AND a prompt. 16:9 only,
