@@ -18,8 +18,8 @@ everything in it stay exactly the same; only the camera moves; no new objects".
 Framing: interior photos are often 4:3 or 3:2. mischief center-crops to 16:9, so show the user
 the crop before submitting and let them shift it, or pad with a blurred copy.
 Label every output "AI camera motion" and keep the original photo beside it in the gallery.
-Default 5 s at 720p. Run at most 3 clips at once; estimate the batch, confirm above $5, stop
-hard at $20 (createBudget and createBatchGuard). Save each job id as soon as it is submitted.
+Default 5 s at 720p. Run at most 3 clips at once and stop the batch when createBatchGuard
+says so. Save each job id as soon as it is submitted.
 mischief limits: image to video only, every clip needs a start image AND a prompt. 16:9 only,
 3 or 5 s, 480p (832x480) or 720p (1280x720), 16 fps, no audio, seed not repeatable.
 The API is async: POST /api/v1/videos, poll the polling_url until completed, then download

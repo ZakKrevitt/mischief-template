@@ -14,9 +14,8 @@ Step 1, generate: for each product image, make up to 10 motion variants from a l
 prompts (slow push in, slow orbit, gentle turntable, light sweep, fabric breeze, and so on),
 3 s at 480p, as loops (ping-pong or a 0.5 s crossfade with ffmpeg, because mischief has no
 last_frame). Pad non-16:9 photos to 16:9 with a blurred copy or a colour backdrop first, since
-mischief center-crops anything else. Run at most 3 clips at once. Estimate the batch before
-starting: confirm above $5, stop hard at $20 (createBudget and createBatchGuard in
-src/mischief.ts). Save each job id as soon as it is submitted.
+mischief center-crops anything else. Run at most 3 clips at once, and stop the batch when
+createBatchGuard in src/mischief.ts says so. Save each job id as soon as it is submitted.
 Step 2, serve: an edge function (Vercel or Cloudflare) assigns each visitor a variant with a
 sticky cookie, always including the plain still image as the control. Log impressions and
 clicks per variant. Show a small results page with click rate per variant, the number of

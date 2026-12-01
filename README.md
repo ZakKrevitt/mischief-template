@@ -78,7 +78,7 @@ mischief is for fast, cheap drafts: trying many motions on one image, previews, 
 ## Layout
 
 ```text
-src/mischief.ts       the client: submit, poll, download, cost, budget, concurrency
+src/mischief.ts       the client: submit, poll, download, cost, batch guard, concurrency
 scripts/test-run.ts   one sample through mischief, writes media/ and a cost log
 scripts/probe.ts      test calls that confirm the API facts in AGENTS.md
 scripts/check-keys.sh key check, also the pre-push hook

@@ -37,5 +37,5 @@ A chat model plans, an image model makes start frames, mischief previews the mot
 - Output is 16:9 only (other shapes are center-cropped), 3 or 5 seconds, 480p (832x480) or 720p (1280x720), 16 fps, no audio. There is no `last_frame`, so loops are made by ping-pong or a short crossfade.
 - The API is async: submit, poll, download within 24 hours.
 - The key comes from `OPENROUTER_API_KEY` in `.env`, never from the code.
-- Every run shows its cost and wall time. Batches ask above $5 and stop at $20.
+- Every run shows its cost and wall time.
 - Use only images, art, audio and products you own or have rights to. Get consent before animating anyone's face.

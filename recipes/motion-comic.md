@@ -19,8 +19,7 @@ art), because a video model warps lettering. Pad each panel to 16:9 (mischief ce
 other shapes) and animate it with a short prompt for that panel (default: a gentle push in plus
 one small action). In the reader, show the clip at the panel's own shape and draw the balloons
 and captions as HTML on top, appearing after a short delay.
-Default 3 s at 480p. Run at most 3 clips at once; estimate the batch, confirm above $5, stop
-hard at $20. Save each job id as soon as it is submitted, so a rerun polls instead of paying.
+Default 3 s at 480p. Run at most 3 clips at once. Save each job id as soon as it is submitted, so a rerun polls instead of paying.
 mischief limits: image to video only, every clip needs a start image AND a prompt. 16:9 only,
 3 or 5 s, 480p (832x480) or 720p (1280x720), 16 fps, no audio, seed not repeatable.
 The API is async: POST /api/v1/videos, poll the polling_url until completed, then download
