@@ -1,0 +1,44 @@
+# Data-driven scenes
+
+Live data, such as the weather, picks the motion prompt for a city photo, so the picture on the page moves the way the sky does.
+
+Tier B, prompt only. Reference repo: [mischief-template](https://github.com/ZakKrevitt/mischief-template) (the client, caching by inputs, the cost log).
+
+## Copy for AI
+
+```text
+Build a weather-driven scene in this project using tbc/mischief-1 on OpenRouter: a city photo
+whose motion follows the current weather there (rain streaks and wet reflections, drifting
+fog, wind in the trees, bright still sun, snow), shown as a looping clip on the page.
+Use https://github.com/ZakKrevitt/mischief-template as the reference implementation, especially
+src/mischief.ts (copy it in as-is) and AGENTS.md.
+Data: read the weather from Open-Meteo (no key needed) on the server. Map it to a small fixed
+set of buckets (clear, cloudy, rain, storm, fog, snow, windy) times day or night, and keep one
+prompt per bucket in a config file the user can edit.
+Cost control is the whole design: generate a clip only once per city and bucket, cache it
+(file or blob storage, keyed by a hash of image, prompt and settings), and serve the cached
+loop to every visitor. Never generate on a page view. A cron job or the first request in a new
+bucket triggers one generation, with a lock so two requests cannot pay twice. Show the still
+until the clip is ready.
+Make each clip 5 s at 480p and loop it by ping-pong or a 0.5 s crossfade (mischief has no
+last_frame). Pad the photo to 16:9 first if needed (mischief center-crops other shapes).
+mischief limits: image to video only, every clip needs a start image AND a prompt. 16:9 only,
+3 or 5 s, 480p (832x480) or 720p (1280x720), 16 fps, no audio, seed not repeatable.
+The API is async: POST /api/v1/videos, poll the polling_url until completed, then download
+/api/v1/videos/{id}/content?index=0 within 24 hours and store your own copy. Read the key from
+OPENROUTER_API_KEY in .env, server side only. Log the cost and wall time of every clip and show
+the total spent so far on an admin page. Never retry a submit automatically: each submit is a
+paid generation.
+```
+
+## Start frame idea
+
+"A wide 16:9 photograph of a solarpunk ecovillage square: terracotta and ochre houses with solar-tile roofs, a small wind turbine, fruit trees in planters, an empty bench, a robot sweeping leaves. Neutral overcast light, so any weather can be added by the motion."
+
+## Cost of a typical run
+
+14 buckets (7 weather times day and night) at 5 s 480p: $0.35 per city, once.
+
+## Watch out
+
+- A video model adds weather convincingly only when it is subtle. Pick a photo with sky and trees, and keep prompts small.

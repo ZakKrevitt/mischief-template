@@ -71,6 +71,10 @@ Every run prints the cost reported by OpenRouter and the wall time, and appends 
 
 mischief is for fast, cheap drafts: trying many motions on one image, previews, loops. It does not do text to video, portrait output (other shapes are center-cropped to 16:9), audio, clips longer than 5 seconds, anything above 720p or repeatable results from a seed. For the final take, use [Seedance](https://openrouter.ai/bytedance/seedance-2.0) on OpenRouter with the same start frame and prompt.
 
+## More recipes
+
+[recipes/](recipes/README.md) has 15 Copy for AI prompts for apps built on the kits: previs to code, motion A/B tests, living portraits for games, a prompt to short film pipeline with narration and music, and more.
+
 ## Layout
 
 ```text
@@ -83,6 +87,7 @@ samples/              start images (16:9) and STYLE.md, the sample art direction
 media/                clips and GIFs from test runs
 AGENTS.md             API facts and rules for coding agents
 PROMPT.md             the Copy for AI prompt
+recipes/              prompt-only kits that build on the repos
 ```
 
 ## Keys
