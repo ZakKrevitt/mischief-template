@@ -43,7 +43,7 @@ async video API.
 Listed but not tested by the kit authors: elevenlabs/eleven-v4-turbo (speech) and
 elevenlabs/scribe-v2 (transcription). The transcription request shape (base64 input_audio,
 verbose_json with segment or word timestamps) is from the docs and also untested: if the
-model returns no timestamps, fall back as the steps below say.
+model returns no timestamps, time things from the audio file lengths instead.
 mischief limits: image to video only, every clip needs a start image AND a prompt.
 16:9 only (other shapes are center-cropped), 3 or 5 s, 480p (832x480) or 720p (1280x720),
 16 fps, no audio, no last_frame, seed not repeatable. The async video API: POST
