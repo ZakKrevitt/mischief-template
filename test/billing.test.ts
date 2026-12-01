@@ -6,6 +6,7 @@ import {
   billingOutcome,
   createBatchGuard,
   download,
+  downloadExpired,
   generate,
   resumableJob,
   resume,
@@ -200,4 +201,56 @@ test("the batch guard also stops an on-and-off outage and a 429 storm", () => {
   const free = createBatchGuard({ mayBeBilledTotal: 1 });
   assert.equal(free.failed(rateLimited), false, "a 429 is free, so it does not count toward the billable total");
   assert.throws(() => createBatchGuard({ mayBeBilledTotal: 0 }), /mayBeBilledTotal/);
+});
+
+test("a finished job whose output expired is not resumable, and its cost stays on the error", async () => {
+  for (const gone of [410, 404]) {
+    const calls = fake(({ method, url }) => {
+      if (method === "POST") return pending();
+      if (url.pathname.endsWith("/content") || url.hostname === "storage.example.com") return new Response("gone", { status: gone });
+      return done({ urls: ["https://storage.example.com/signed.mp4"] });
+    });
+    const err = await failure(generate({ image: PNG, prompt: "drift" }, fast));
+    assert.equal(err.phase, "download");
+    assert.equal(err.status, gone);
+    assert.ok(downloadExpired(err), `${gone} on every download URL means the output is gone`);
+    assert.equal(resumableJob(err), null, "resuming can never work, so a fresh job is made");
+    assert.equal(billingOutcome(err), "may_be_billed", "the job completed and was billed");
+    assert.equal(err.job?.usage?.cost, 0.015, "the original job's cost stays on the error");
+    assert.match(err.message, /new paid run/);
+    assert.equal(submits(calls), 1);
+  }
+});
+
+test("a resumed job past its expires_at is not resumable either", async () => {
+  fake(() => done({ expires_at: 1 }));
+  const err = await failure(resume(ID, fast));
+  assert.equal(err.status, 410);
+  assert.ok(downloadExpired(err));
+  assert.equal(resumableJob(err), null);
+  assert.equal(err.job?.usage?.cost, 0.015);
+});
+
+test("a 503 on download is still resumable: only an expired output is dropped", async () => {
+  fake(({ url }) => (url.pathname.endsWith("/content") ? new Response("down", { status: 503 }) : done()));
+  const err = await failure(resume(ID, fast));
+  assert.equal(downloadExpired(err), false);
+  assert.equal(resumableJob(err)?.id, ID);
+});
+
+test("an abort while poll() sleeps keeps the job, so the clip resumes instead of paying twice", async () => {
+  let finished = false;
+  const calls = fake(({ method }) => (method === "POST" ? pending() : finished ? done() : pending()));
+  const controller = new AbortController();
+  const run = generate({ image: PNG, prompt: "drift" }, { ...fast, pollIntervalMs: 60_000, signal: controller.signal });
+  setTimeout(() => controller.abort(), 20);
+  const err = await failure(run);
+  assert.equal(err.phase, "poll");
+  assert.equal(billingOutcome(err), "may_be_billed");
+  const job = resumableJob(err);
+  assert.equal(job?.id, ID, "the submitted job survives the abort");
+  finished = true;
+  const resumed = await resume(job!, fast);
+  assert.equal(resumed.job.status, "completed");
+  assert.equal(submits(calls), 1, "resume never submits");
 });
