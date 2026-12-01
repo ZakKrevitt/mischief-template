@@ -338,6 +338,41 @@ export function shouldStopBatch(err: unknown): boolean {
   return err.phase === "submit" && (err.status === 401 || err.status === 402 || err.status === 403);
 }
 
+/**
+ * Tracks a batch's outcomes and says when to stop. Stops at the first shouldStopBatch()
+ * error, and after `serverErrorsInRow` submits in a row (default 3) that failed with a
+ * 5xx or network error: each of those may have been billed, so a provider outage should
+ * not keep paying for failures. Once it says stop, it keeps saying stop.
+ *
+ *   const guard = createBatchGuard();
+ *   // after each clip: guard.succeeded(), or `if (guard.failed(err)) stop the batch`
+ */
+export function createBatchGuard(opts: { serverErrorsInRow?: number } = {}) {
+  const limit = opts.serverErrorsInRow ?? 3;
+  if (!Number.isInteger(limit) || limit < 1) {
+    throw new MischiefError(`serverErrorsInRow must be a whole number of 1 or more, got ${limit}.`);
+  }
+  let inRow = 0;
+  let stopped = false;
+  return {
+    /** A clip finished (or submitted fine): the run of server errors is broken. */
+    succeeded(): void {
+      inRow = 0;
+    },
+    /** A clip failed. Returns true when the batch should stop. */
+    failed(err: unknown): boolean {
+      if (shouldStopBatch(err)) stopped = true;
+      else if (err instanceof MischiefError && err.phase === "submit" && billingOutcome(err) === "may_be_billed") {
+        if (++inRow >= limit) stopped = true;
+      }
+      return stopped;
+    },
+    get stopped() {
+      return stopped;
+    },
+  };
+}
+
 /** One clip's hold on the budget. Settle it with the real cost, or release it if nothing was billed. */
 export interface Reservation {
   /** The clip finished: replace the estimate with the reported cost (null keeps the estimate). */
