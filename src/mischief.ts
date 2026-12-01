@@ -11,9 +11,12 @@
  *
  * generate() does all three and reports cost and wall time.
  *
- * Model limits (from GET /api/v1/videos/models, confirmed by test calls, see AGENTS.md):
- *   image to video only, one first_frame image, 16:9 only, 480p or 720p,
- *   3 or 5 seconds, no audio, seed supported, no provider passthrough options.
+ * Model limits (from GET /api/v1/videos/models and the probe in scripts/probe.ts, see AGENTS.md):
+ *   image to video only: one first_frame image AND a text prompt, both required.
+ *   16:9 output only: 480p is 832x480, 720p is 1280x720, 16 fps. Other image shapes are
+ *   center-cropped to 16:9. 3 or 5 seconds (3.06 s or 5.06 s of video). No audio.
+ *   seed is accepted but not deterministic. No provider passthrough options.
+ *   A clip takes about 16 to 27 s. Outputs can be downloaded for 24 hours.
  */
 
 import { readFile } from "node:fs/promises";
@@ -59,11 +62,11 @@ export interface VideoJob {
 export interface MischiefRequest {
   /** Start image: a local file path, an https URL, a data: URL, or raw bytes. */
   image: string | Uint8Array;
-  /** Motion prompt. Describe the camera move and what moves, not what the image already shows. */
-  prompt?: string;
+  /** Motion prompt, required. Describe the camera move and what moves, not what the image already shows. */
+  prompt: string;
   duration?: Duration;
   resolution?: Resolution;
-  /** Same seed plus same inputs should give a similar clip. Not a guarantee. */
+  /** Accepted, but the probe found the same seed and inputs give different clips. Use it as a label, not for reproducibility. */
   seed?: number;
 }
 
@@ -90,8 +93,7 @@ export interface MischiefResult {
   estimatedCostUsd: number;
   /** Submit to downloaded, in milliseconds. */
   wallTimeMs: number;
-  request: Required<Omit<MischiefRequest, "image" | "seed" | "prompt">> &
-    Pick<MischiefRequest, "seed" | "prompt">;
+  request: Required<Omit<MischiefRequest, "image" | "seed">> & Pick<MischiefRequest, "seed">;
 }
 
 /** An error from OpenRouter, with the HTTP status and response body kept for debugging. */
@@ -107,7 +109,11 @@ export class MischiefError extends Error {
   }
 }
 
-export function estimateCostUsd(duration: Duration = 5, resolution: Resolution = "480p"): number {
+/** Same defaults as the API: 3 s at 480p. */
+export const DEFAULT_DURATION: Duration = 3;
+export const DEFAULT_RESOLUTION: Resolution = "480p";
+
+export function estimateCostUsd(duration: Duration = DEFAULT_DURATION, resolution: Resolution = DEFAULT_RESOLUTION): number {
   return round(duration * PRICE_PER_SECOND_USD[resolution]);
 }
 
@@ -115,6 +121,9 @@ export function estimateCostUsd(duration: Duration = 5, resolution: Resolution =
 export function validateRequest(req: MischiefRequest): void {
   if (req.image === undefined || req.image === "") {
     throw new MischiefError("mischief needs a start image: it is image to video only.");
+  }
+  if (typeof req.prompt !== "string" || req.prompt.trim() === "") {
+    throw new MischiefError("mischief needs a prompt: the API returns 400 without one. Describe the motion.");
   }
   if (req.duration !== undefined && !DURATIONS.includes(req.duration)) {
     throw new MischiefError(`duration must be one of ${DURATIONS.join(", ")} seconds, got ${req.duration}.`);
@@ -138,8 +147,8 @@ export async function submit(req: MischiefRequest, opts: ClientOptions = {}): Pr
   const body = {
     model: MISCHIEF_MODEL,
     prompt: req.prompt,
-    duration: req.duration ?? 5,
-    resolution: req.resolution ?? "480p",
+    duration: req.duration ?? DEFAULT_DURATION,
+    resolution: req.resolution ?? DEFAULT_RESOLUTION,
     aspect_ratio: "16:9",
     seed: req.seed,
     frame_images: [
@@ -181,7 +190,7 @@ export async function poll(job: VideoJob, opts: ClientOptions = {}): Promise<Vid
   return current;
 }
 
-/** Step 3: download the finished MP4. */
+/** Step 3: download the finished MP4. Outputs stay available for about 24 hours after completion. */
 export async function download(job: VideoJob, opts: ClientOptions = {}): Promise<Uint8Array> {
   const url = job.unsigned_urls?.[0] ?? `/api/v1/videos/${job.id}/content?index=0`;
   return withRetry(async () => {
@@ -193,8 +202,8 @@ export async function download(job: VideoJob, opts: ClientOptions = {}): Promise
 /** Submit, poll and download one clip, and report what it cost and how long it took. */
 export async function generate(req: MischiefRequest, opts: ClientOptions = {}): Promise<MischiefResult> {
   const started = Date.now();
-  const duration = req.duration ?? 5;
-  const resolution = req.resolution ?? "480p";
+  const duration = req.duration ?? DEFAULT_DURATION;
+  const resolution = req.resolution ?? DEFAULT_RESOLUTION;
   const submitted = await submit({ ...req, duration, resolution }, opts);
   const done = await poll(submitted, opts);
   const video = await download(done, opts);

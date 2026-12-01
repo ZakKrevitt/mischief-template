@@ -57,25 +57,34 @@ test("generate submits, polls, downloads and reports cost", async () => {
 
 test("a failed job throws with the job attached", async () => {
   fakeOpenRouter(["failed"]);
-  await assert.rejects(generate({ image: PNG }, fast), (err: MischiefError) => err.job?.status === "failed" && /provider error/.test(err.message));
+  await assert.rejects(generate({ image: PNG, prompt: "drift" }, fast), (err: MischiefError) => err.job?.status === "failed" && /provider error/.test(err.message));
 });
 
 test("submit errors surface the API message and are not retried", async () => {
   const calls = fakeOpenRouter([], { failSubmit: 400 });
-  await assert.rejects(generate({ image: PNG }, fast), (err: MischiefError) => err.status === 400 && /3 or 5/.test(err.message));
+  await assert.rejects(generate({ image: PNG, prompt: "drift" }, fast), (err: MischiefError) => err.status === 400 && /3 or 5/.test(err.message));
   assert.equal(calls.length, 1);
 });
 
 test("polls retry on 503", async () => {
   fakeOpenRouter(["completed"], { flakyPolls: 1 });
-  const result = await generate({ image: PNG }, fast);
+  const result = await generate({ image: PNG, prompt: "drift" }, fast);
   assert.equal(result.job.status, "completed");
 });
 
 test("validateRequest rejects values the model does not support", () => {
-  assert.throws(() => validateRequest({ image: PNG, duration: 4 as any }), /3, 5/);
-  assert.throws(() => validateRequest({ image: PNG, resolution: "1080p" as any }), /480p, 720p/);
-  assert.throws(() => validateRequest({ image: "" }), /start image/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "drift", duration: 4 as any }), /3, 5/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "drift", resolution: "1080p" as any }), /480p, 720p/);
+  assert.throws(() => validateRequest({ image: "", prompt: "drift" }), /start image/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "  " }), /needs a prompt/);
+});
+
+test("defaults match the API: 3 s at 480p", async () => {
+  const calls = fakeOpenRouter(["completed"]);
+  const result = await generate({ image: PNG, prompt: "drift" }, fast);
+  assert.equal(calls[0]!.body.duration, 3);
+  assert.equal(calls[0]!.body.resolution, "480p");
+  assert.equal(result.estimatedCostUsd, 0.015);
 });
 
 test("estimateCostUsd uses the per-second price", () => {
