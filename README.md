@@ -35,7 +35,7 @@ npm run test-run            # animates the first image in samples/
 Options:
 
 ```bash
-npm run test-run -- samples/street.jpg --resolution 720p --duration 3 --seed 7
+npm run test-run -- samples/orchard.jpg --resolution 720p --duration 3 --seed 7
 npm run test-run -- --prompt "slow push in, steam rising from the cup"
 ```
 
@@ -45,7 +45,7 @@ npm run test-run -- --prompt "slow push in, steam rising from the cup"
 import { generate } from "./src/mischief.ts";
 
 const clip = await generate({
-  image: "samples/street.jpg",        // path, https URL, data URL or bytes
+  image: "samples/orchard.jpg",        // path, https URL, data URL or bytes
   prompt: "slow dolly left, people walking past",   // required
   duration: 5,                        // 3 or 5, default 3
   resolution: "480p",                 // 480p or 720p, default 480p

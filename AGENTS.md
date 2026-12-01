@@ -35,6 +35,8 @@ So a 5 second clip costs $0.025 at 480p and $0.05 at 720p. A 3 second 480p draft
 
 What returns a 400 at submit, at no cost: a duration other than 3 or 5, any aspect ratio other than 16:9, a resolution other than 480p or 720p, a missing image, a missing prompt, and a `last_frame` image.
 
+The completed job has these keys: `id`, `generation_id`, `polling_url`, `status`, `unsigned_urls`, `urls`, `usage`, `expires_at`. Statuses seen while polling: `pending`, `pending` with `queued_at_provider`, `in_progress` with `finalizing`, then `completed` (`generating` and `progress` were not seen). Two runs with seed 42 and the same inputs gave different files (PSNR 19 dB between them).
+
 Probe run on 2026-11-30 with `npm run probe`. Rerun it when OpenRouter changes the model.
 
 ## The API flow
@@ -63,14 +65,14 @@ Request body the client sends:
 }
 ```
 
-Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `generating`, `finalizing`), `progress` (0 to 100, only some providers), `unsigned_urls` (need the API key), `urls` (signed, no key needed, valid until `expires_at`: treat them like secrets), `usage.cost` in USD once completed. Terminal states are `completed`, `failed`, `cancelled` and `expired`.
+Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `generating`, `finalizing`), `progress` (0 to 100, only some providers), `unsigned_urls` (on openrouter.ai, need the API key), `urls` (signed, no key needed, valid until `expires_at`: treat them like secrets), `usage.cost` in USD once completed. Terminal states are `completed`, `failed`, `cancelled` and `expired`.
 
 ## Rules for code that calls mischief
 
-- Every submit is a paid generation. Never retry a submit automatically. Retry only polls and downloads, and only on 429 or 5xx (the client does this).
+- Every submit is a paid generation. Never retry a submit automatically. Retry only polls and downloads, and only on 429, 5xx or a network error (the client does this).
 - Validate duration and resolution before submitting (`validateRequest`). The API would reject them anyway, but a local error is clearer.
 - Show cost and wall time for every run. Use `usage.cost` when present, the price table otherwise.
-- Kits that run many clips use `createBudget` (confirm above $5, hard stop at $20) and `mapWithConcurrency` with a limit of 3.
+- Kits that run many clips use `createBudget` (confirm above $5, hard stop at $20) and `mapWithConcurrency` with a limit of 3. Call `approve(plannedTotal)` once before the batch, `reserve(estimate)` before each submit, then `settle(cost)` or `release()` on the returned hold when the clip finishes or fails. `reserve()` refuses to cross the confirm line if `approve()` was skipped.
 - The key comes from `OPENROUTER_API_KEY` in `.env`. The client sends it only to openrouter.ai.
 - Always send a prompt. The client refuses a request without one, because the API returns 400.
 - Do not promise reproducible clips from a seed. To keep a take, keep the MP4.

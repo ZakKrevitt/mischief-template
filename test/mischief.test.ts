@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   MischiefError,
   createBudget,
+  download,
   estimateCostUsd,
+  toImageUrl,
   generate,
   mapWithConcurrency,
   validateRequest,
@@ -98,11 +100,39 @@ test("budget asks once above the confirm line and stops at the hard stop", async
   await budget.approve(1.5);
   await budget.approve(1.5);
   assert.equal(asked, 1);
-  budget.reserve(1.5);
-  budget.settle(1.5, 1.2);
+  budget.reserve(1.5).settle(1.2);
   assert.equal(budget.spentUsd, 1.2);
   assert.throws(() => budget.reserve(1), /hard stop/);
   await assert.rejects(createBudget({ confirmAboveUsd: 1 }).approve(2), /not confirmed/);
+});
+
+test("reserve refuses to cross the confirm line without approve()", () => {
+  const budget = createBudget({ confirmAboveUsd: 1 });
+  budget.reserve(0.9);
+  assert.throws(() => budget.reserve(0.2), /approve\(\)/);
+});
+
+test("released holds give the estimate back, and each hold closes once", () => {
+  const budget = createBudget({ hardStopUsd: 0.1 });
+  for (let i = 0; i < 10; i++) budget.reserve(0.05).release();
+  assert.equal(budget.spentUsd, 0);
+  const hold = budget.reserve(0.05);
+  hold.settle(null);
+  hold.release();
+  assert.equal(budget.spentUsd, 0.05);
+});
+
+test("raw bytes are labeled by their real type", async () => {
+  assert.match(await toImageUrl(new Uint8Array([0xff, 0xd8, 0xff])), /^data:image\/jpeg;/);
+  assert.match(await toImageUrl(PNG), /^data:image\/png;/);
+  await assert.rejects(toImageUrl(new Uint8Array([1, 2, 3, 4])), /Unrecognized/);
+});
+
+test("download refuses an expired job with a clear error", async () => {
+  await assert.rejects(
+    download({ id: "gen-vid-1-abc", polling_url: "/x", status: "completed", expires_at: 1 }, fast),
+    (err: MischiefError) => err.status === 410 && /new paid run/.test(err.message),
+  );
 });
 
 test("mapWithConcurrency keeps order and caps in-flight work", async () => {
