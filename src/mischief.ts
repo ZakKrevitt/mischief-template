@@ -340,13 +340,14 @@ export function resumableJob(err: unknown): VideoJob | null {
 
 /**
  * True when a finished job's output is gone, about 24 hours after it completed: the job's
- * expires_at has passed, or every download URL answered 410 Gone or 404 Not Found. The job
- * was billed (billingOutcome says may_be_billed) and cannot be resumed; only a new, paid
- * submit makes the clip again.
+ * expires_at has passed, or the download answered 410 Gone. The job was billed
+ * (billingOutcome says may_be_billed) and cannot be resumed; only a new, paid submit makes
+ * the clip again. A 404 alone is not taken as expired: it can be brief, and treating it as
+ * gone would pay twice for a clip that a later resume could still fetch.
  */
 export function downloadExpired(err: unknown): boolean {
   if (!(err instanceof MischiefError) || err.phase !== "download") return false;
-  if (err.status === 410 || err.status === 404) return true;
+  if (err.status === 410) return true;
   return err.job?.expires_at !== undefined && err.job.expires_at * 1000 < Date.now();
 }
 
