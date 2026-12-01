@@ -12,6 +12,7 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "check-keys": "bash scripts/check-keys.sh",
+    "finish": "bash scripts/finish.sh",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {

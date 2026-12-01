@@ -2,7 +2,9 @@
 
 A small, dependency-free TypeScript client for [tbc/mischief-1](https://openrouter.ai/tbc/mischief-1) on OpenRouter, and the shared layout for the mischief starter kits. Give it a photo and a motion prompt; get back a 3 or 5 second clip, with the cost and time of the run.
 
-<!-- Hero GIF goes here after the first test run. -->
+![A hand-inked robot orchard: three robots harvest fruit between solar panels while a goat chews a plum](media/orchard-720p-5s-2026-12-01T00-12-04.gif)
+
+5 s at 720p from `samples/orchard.jpg`, $0.05, 19.8 s wall time. Prompt and cost in `media/runs.jsonl`.
 
 ## Copy for AI
 

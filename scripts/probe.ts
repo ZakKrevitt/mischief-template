@@ -45,7 +45,7 @@ execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", landscape, "-vf", "cro
 const landscapeData = await toImageUrl(landscape);
 const portraitData = await toImageUrl(portrait);
 const frame = (url: string) => [{ type: "image_url", image_url: { url }, frame_type: "first_frame" }];
-const base = { model: MISCHIEF_MODEL, prompt: "Slow push in, gentle natural motion, steady camera" };
+const base = { model: MISCHIEF_MODEL, prompt: process.env.PROBE_PROMPT ?? "Slow push in, gentle natural motion, steady camera" };
 
 interface Case { name: string; paid: boolean; body: Record<string, unknown> }
 const cases: Case[] = [
