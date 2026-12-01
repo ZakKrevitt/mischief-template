@@ -39,3 +39,29 @@ Give each lead at least five heads: neutral, blink, anger, smug or joy, shock. A
 Run every frame through an old-cartoon pass: soften the ink by about 1 px, then an unsharp pass (radius 5, 60 percent) so each stroke gets a faint pale rim. Add slow, slight mottling to flat fills. Blur the colour channels more than brightness and shift them 2 px off-register. Gentle bloom, warm tone, blacks lifted to deep brown, a light vignette, fine grain in brightness only. Fills stay smooth.
 
 In the image prompt, this becomes: "Finish like an old printed cartoon: ink slightly soft with a faint pale rim on each stroke, colour printed a couple of pixels off-register, gentle warm bloom, blacks lifted to deep brown, light vignette, fine film grain. Flat fills stay smooth."
+
+## Start image recipe
+
+The robot-orchard start image (`samples/orchard.jpg`) was made this way. Match it in other kits.
+
+- Model: `google/gemini-3-pro-image` on OpenRouter, via `POST /api/v1/chat/completions`.
+- Settings: `modalities: ["image", "text"]`, `image_config: { aspect_ratio: "16:9" }`, no seed or temperature. Output is 1376x768, about $0.14 per image, about 25 s.
+- Inputs: the prompt below as the first text part, then five style reference frames as `image_url` parts. The references are third-party frames, so they live outside every repo and are never committed.
+- After: scale and centre-crop to 1280x720 for mischief: `ffmpeg -i in.png -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720" -q:v 2 samples/orchard.jpg`.
+
+Prompt:
+
+```text
+The attached frames are STYLE REFERENCES ONLY: match their ink line, flat colour, caricature, texture and finish. Do not copy their characters, people, places or composition.
+
+Wide 16:9 frame from a hand-inked 2D animated TV cartoon, drawn like the reference frames: large calm areas of flat colour, sparse interior lines, no comic-book hatching, no heavy black outlines. Thin dip-pen line, 3 to 5 px, strokes swell with pressure and end in points, slightly wobbly outlines, warm sepia-black ink #170b08, finest strokes translucent dark red #4d140a. Never thick even outlines. Flat fills only, no gradients. Locked palette: periwinkle blue #8a9be0, salmon #ef8a6e for every robot's body plating, cream #f4e8cc, gold #d8a43c, leaf green #5e9a4c. Eye whites lilac. Texture is short ticks and dots only.
+Scene: a sunny solarpunk orchard farm under a pale blue sky. Rows of orange and plum trees grow between tilted solar panels, with a wind turbine and a water channel behind. Three mechanized humanoids with exposed wires spilling from their necks and elbows are harvesting: a huge barrel-chested one with an enormous riveted jaw hoisting a wooden crate, a thin tall one with a long nozzle nose up a ladder in a plum tree holding a full basket, and a short squat one in a straw hat with gold teeth, grinning. Exactly three robots and no other characters or creatures. Each robot's head is a big lumpy riveted metal mass with small features crowded in the middle, hooded eyes with lilac whites; padded knuckle joints. Their body plating is mostly flat salmon #ef8a6e with one darker salmon shade tone. A goat chews a fallen plum, chickens peck between panels, birds overhead. Sunlit surfaces are warm and shadows are flat blue-violet, split by hard diagonal edges. One sparkle glint on a solar panel. Crates show wood grain ticks and plank seams. Leaves and goat fur are rows of small dashes.
+Finish like an old printed cartoon: ink slightly soft with a faint pale rim on each stroke, colour printed a couple of pixels off-register, gentle warm bloom, blacks lifted to deep brown, light vignette, fine film grain. Flat fills stay smooth.
+No text, no lettering, no signature.
+```
+
+Motion prompt (`samples/orchard.txt`), used for the probe and the 720p test run:
+
+```text
+The short robot in the straw hat glances up, then flicks a plum at the tall robot on the ladder. The plum bonks its nozzle nose, and the tall robot wobbles on the ladder, eyes going wide in shock. The big robot turns its head to look, the goat keeps chewing, leaves sway, birds cross the sky. Steady camera, hand-drawn look stays consistent.
+```

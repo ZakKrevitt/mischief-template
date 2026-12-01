@@ -5,6 +5,9 @@
 #   npm run finish -- media/clip.mp4               writes media/clip.finished.mp4
 #   npm run finish -- in.png out.png
 #
+# Blends touch brightness only, so the pass never shifts hue (an earlier version
+# blended the colour planes too and tinted everything magenta).
+#
 # Steps, in STYLE.md order: soften about 1 px, unsharp (radius 5, 60 percent) for a
 # faint pale rim on strokes, slow mottling on fills, colour channels blurred more
 # than brightness and shifted 2 px off-register, gentle bloom, warm tone, blacks
@@ -26,11 +29,10 @@ graph="
   chromashift=cbh=2:crh=-2,
   split[base][glow];
 [glow]gblur=sigma=14,format=yuv444p[glowb];
-[base][glowb]blend=all_mode=screen:all_opacity=0.14[bloomed];
+[base][glowb]blend=c0_mode=screen:c0_opacity=0.12:c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1[bloomed];
 [1:v]format=gray,noise=alls=100:allf=u,gblur=sigma=24,eq=contrast=3,format=yuv444p[mottle];
-[bloomed][mottle]blend=all_mode=softlight:all_opacity=0.10:shortest=1,
-  colorbalance=rm=0.02:bm=-0.02:rh=0.01:bh=-0.01,
-  curves=r='0/0.09 1/1':g='0/0.05 1/1':b='0/0.03 1/0.99',
+[bloomed][mottle]blend=c0_mode=softlight:c0_opacity=0.10:c1_mode=normal:c1_opacity=1:c2_mode=normal:c2_opacity=1:shortest=1,
+  curves=r='0/0.07 1/1':g='0/0.05 1/1':b='0/0.035 1/1',
   vignette=angle=PI/6,
   noise=c0s=5:c0f=t,
   format=yuv420p[out]
