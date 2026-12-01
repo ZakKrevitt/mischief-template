@@ -1,5 +1,6 @@
 /**
  * Probes tbc/mischief-1 with real calls to confirm what the API accepts. Costs about $0.15.
+ * Last run 2026-11-30: results are summarized in AGENTS.md.
  * Findings are written to media/probe/results.json (git-ignored); the summary lives in AGENTS.md.
  *
  *   npm run probe -- <landscape image path or https URL>
@@ -54,13 +55,13 @@ const cases: Case[] = [
   { name: "reject aspect 9:16", paid: false, body: { ...base, duration: 3, resolution: "480p", aspect_ratio: "9:16", frame_images: frame(landscapeData) } },
   { name: "reject 1080p", paid: false, body: { ...base, duration: 3, resolution: "1080p", frame_images: frame(landscapeData) } },
   { name: "reject no image", paid: false, body: { ...base, duration: 3, resolution: "480p" } },
+  { name: "reject no prompt", paid: false, body: { model: MISCHIEF_MODEL, duration: 3, resolution: "480p", frame_images: frame(landscapeData) } },
   { name: "reject last_frame", paid: false, body: { ...base, duration: 3, resolution: "480p", frame_images: [...frame(landscapeData), { type: "image_url", image_url: { url: landscapeData }, frame_type: "last_frame" }] } },
-  // Paid, about $0.015 each at 480p 3 s, $0.05 at 720p 5 s.
+  // Paid, about $0.015 each at 480p 3 s, $0.05 at 720p 5 s. The seed pair checks determinism (it was not).
   { name: "480p 3s data URL", paid: true, body: { ...base, duration: 3, resolution: "480p", frame_images: frame(landscapeData) } },
   { name: "480p 3s https URL", paid: true, body: { ...base, duration: 3, resolution: "480p", frame_images: frame(/^https?:/.test(source) ? source : landscapeData) } },
   { name: "720p 5s data URL", paid: true, body: { ...base, duration: 5, resolution: "720p", frame_images: frame(landscapeData) } },
   { name: "portrait input, no aspect", paid: true, body: { ...base, duration: 3, resolution: "480p", frame_images: frame(portraitData) } },
-  { name: "no prompt", paid: true, body: { model: MISCHIEF_MODEL, duration: 3, resolution: "480p", frame_images: frame(landscapeData) } },
   { name: "no duration or resolution", paid: true, body: { ...base, frame_images: frame(landscapeData) } },
   { name: "seed 42 run A", paid: true, body: { ...base, duration: 3, resolution: "480p", seed: 42, frame_images: frame(landscapeData) } },
   { name: "seed 42 run B", paid: true, body: { ...base, duration: 3, resolution: "480p", seed: 42, frame_images: frame(landscapeData) } },

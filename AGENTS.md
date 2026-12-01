@@ -17,26 +17,27 @@ The shared base for the mischief starter kits. It has no app of its own. It hold
 | --- | --- | --- |
 | Model id | `tbc/mischief-1` (canonical `tbc/mischief-1-20261023`) | `GET /api/v1/videos/models` |
 | Provider | Ambient | `GET /api/v1/models/tbc/mischief-1/endpoints` |
-| Input | One image as `first_frame`, plus an optional text prompt | models API: `supported_frame_images: ["first_frame"]` |
-| Aspect ratio | 16:9 only | models API: `supported_aspect_ratios: ["16:9"]` |
-| Resolution | `480p` (854x480) or `720p` (1280x720) | models API |
-| Duration | 3 or 5 seconds | models API |
-| Audio | None | models API: `generate_audio: false` |
-| Seed | Supported | models API: `seed: true` |
+| Input | One image as `first_frame` and a text prompt. Both are required | models API, probe |
+| Image formats | `data:` URLs and public https URLs both work | probe |
+| Input shape | Any. Non-16:9 images (portrait, square) are center-cropped to 16:9, no bars | probe |
+| Output shape | 16:9 only. `480p` is 832x480 (the metadata says 854x480), `720p` is 1280x720. H.264, 16 fps | probe |
+| Duration | 3 or 5 seconds, which come back as 3.06 s or 5.06 s of video | models API, probe |
+| Defaults | 3 s at 480p when `duration` and `resolution` are omitted | probe |
+| Audio | None | models API |
+| Seed | Accepted, but not deterministic: the same seed and inputs gave different clips | probe |
 | Passthrough options | None | models API: `allowed_passthrough_parameters: []` |
 | Price | 0.5 cents per output second at 480p, 1 cent at 720p | models API `pricing_skus` |
+| Cost reporting | `usage.cost` is on the completed job and matches the price table | probe |
+| Wall time | 16 to 27 s per clip, submit to download | probe |
+| Output lifetime | Download URLs expire after 24 hours | probe |
 
 So a 5 second clip costs $0.025 at 480p and $0.05 at 720p. A 3 second 480p draft costs $0.015.
 
-Probe results (pending the first real run of `npm run probe`):
+What returns a 400 at submit, at no cost: a duration other than 3 or 5, any aspect ratio other than 16:9, a resolution other than 480p or 720p, a missing image, a missing prompt, and a `last_frame` image.
 
-- [ ] Out-of-range duration, aspect ratio and resolution are rejected at submit with a 400, at no cost.
-- [ ] Portrait input without `aspect_ratio`: output size and whether it crops or pads.
-- [ ] `data:` URL images accepted (the client sends local files this way).
-- [ ] Defaults when `duration` and `resolution` are omitted.
-- [ ] Prompt optional.
-- [ ] Same seed gives the same clip.
-- [ ] Typical wall time per clip, and whether `usage.cost` is reported on the completed job.
+The completed job has these keys: `id`, `generation_id`, `polling_url`, `status`, `unsigned_urls`, `urls`, `usage`, `expires_at`. Statuses seen while polling: `pending`, `pending` with `queued_at_provider`, `in_progress` with `finalizing`, then `completed` (`generating` and `progress` were not seen). Two runs with seed 42 and the same inputs gave different files (PSNR 19 dB between them).
+
+Probe run on 2026-11-30 with `npm run probe`. Rerun it when OpenRouter changes the model.
 
 ## The API flow
 
@@ -64,16 +65,19 @@ Request body the client sends:
 }
 ```
 
-Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `generating`, `finalizing`), `progress` (0 to 100, only some providers), `unsigned_urls` (need the API key), `urls` (signed, no key needed, valid until `expires_at`: treat them like secrets), `usage.cost` in USD once completed. Terminal states are `completed`, `failed`, `cancelled` and `expired`.
+Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `generating`, `finalizing`), `progress` (0 to 100, only some providers), `unsigned_urls` (on openrouter.ai, need the API key), `urls` (signed, no key needed, valid until `expires_at`: treat them like secrets), `usage.cost` in USD once completed. Terminal states are `completed`, `failed`, `cancelled` and `expired`.
 
 ## Rules for code that calls mischief
 
-- Every submit is a paid generation. Never retry a submit automatically. Retry only polls and downloads, and only on 429 or 5xx (the client does this).
+- Every submit is a paid generation. Never retry a submit automatically. Retry only polls and downloads, and only on 429, 5xx or a network error (the client does this).
 - Validate duration and resolution before submitting (`validateRequest`). The API would reject them anyway, but a local error is clearer.
 - Show cost and wall time for every run. Use `usage.cost` when present, the price table otherwise.
-- Kits that run many clips use `createBudget` (confirm above $5, hard stop at $20) and `mapWithConcurrency` with a limit of 3.
+- Kits that run many clips use `createBudget` (confirm above $5, hard stop at $20) and `mapWithConcurrency` with a limit of 3. Call `approve(plannedTotal)` once before the batch, `reserve(estimate)` before each submit, then `settle(cost)` or `release()` on the returned hold when the clip finishes or fails. `reserve()` refuses to cross the confirm line if `approve()` was skipped.
 - The key comes from `OPENROUTER_API_KEY` in `.env`. The client sends it only to openrouter.ai.
-- For a vertical or square result, generate 16:9 and crop afterwards with ffmpeg; mischief cannot output portrait.
+- Always send a prompt. The client refuses a request without one, because the API returns 400.
+- Do not promise reproducible clips from a seed. To keep a take, keep the MP4.
+- Download within 24 hours of completion, or keep the bytes yourself.
+- Any image shape works as input, but mischief center-crops it to 16:9, so frame the subject in the middle. For a vertical or square result, generate 16:9 and crop afterwards with ffmpeg; mischief cannot output portrait.
 - No start image yet? Make a still with a cheap image model first, then animate it.
 
 ## Extending
@@ -84,4 +88,7 @@ Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `
 
 ## What broke or surprised
 
+- The prompt is required, although the docs describe it as optional for image-input models.
+- 480p is 832x480, not the 854x480 listed in `supported_sizes`.
+- The seed does not make clips repeatable.
 - OpenRouter's general model list (`/api/v1/models`) shows mischief pricing as 0. The real prices are only in `/api/v1/videos/models` under `pricing_skus`.

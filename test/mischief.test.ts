@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import {
   MischiefError,
   createBudget,
+  download,
   estimateCostUsd,
+  toImageUrl,
   generate,
   mapWithConcurrency,
   validateRequest,
@@ -57,25 +59,34 @@ test("generate submits, polls, downloads and reports cost", async () => {
 
 test("a failed job throws with the job attached", async () => {
   fakeOpenRouter(["failed"]);
-  await assert.rejects(generate({ image: PNG }, fast), (err: MischiefError) => err.job?.status === "failed" && /provider error/.test(err.message));
+  await assert.rejects(generate({ image: PNG, prompt: "drift" }, fast), (err: MischiefError) => err.job?.status === "failed" && /provider error/.test(err.message));
 });
 
 test("submit errors surface the API message and are not retried", async () => {
   const calls = fakeOpenRouter([], { failSubmit: 400 });
-  await assert.rejects(generate({ image: PNG }, fast), (err: MischiefError) => err.status === 400 && /3 or 5/.test(err.message));
+  await assert.rejects(generate({ image: PNG, prompt: "drift" }, fast), (err: MischiefError) => err.status === 400 && /3 or 5/.test(err.message));
   assert.equal(calls.length, 1);
 });
 
 test("polls retry on 503", async () => {
   fakeOpenRouter(["completed"], { flakyPolls: 1 });
-  const result = await generate({ image: PNG }, fast);
+  const result = await generate({ image: PNG, prompt: "drift" }, fast);
   assert.equal(result.job.status, "completed");
 });
 
 test("validateRequest rejects values the model does not support", () => {
-  assert.throws(() => validateRequest({ image: PNG, duration: 4 as any }), /3, 5/);
-  assert.throws(() => validateRequest({ image: PNG, resolution: "1080p" as any }), /480p, 720p/);
-  assert.throws(() => validateRequest({ image: "" }), /start image/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "drift", duration: 4 as any }), /3, 5/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "drift", resolution: "1080p" as any }), /480p, 720p/);
+  assert.throws(() => validateRequest({ image: "", prompt: "drift" }), /start image/);
+  assert.throws(() => validateRequest({ image: PNG, prompt: "  " }), /needs a prompt/);
+});
+
+test("defaults match the API: 3 s at 480p", async () => {
+  const calls = fakeOpenRouter(["completed"]);
+  const result = await generate({ image: PNG, prompt: "drift" }, fast);
+  assert.equal(calls[0]!.body.duration, 3);
+  assert.equal(calls[0]!.body.resolution, "480p");
+  assert.equal(result.estimatedCostUsd, 0.015);
 });
 
 test("estimateCostUsd uses the per-second price", () => {
@@ -89,11 +100,39 @@ test("budget asks once above the confirm line and stops at the hard stop", async
   await budget.approve(1.5);
   await budget.approve(1.5);
   assert.equal(asked, 1);
-  budget.reserve(1.5);
-  budget.settle(1.5, 1.2);
+  budget.reserve(1.5).settle(1.2);
   assert.equal(budget.spentUsd, 1.2);
   assert.throws(() => budget.reserve(1), /hard stop/);
   await assert.rejects(createBudget({ confirmAboveUsd: 1 }).approve(2), /not confirmed/);
+});
+
+test("reserve refuses to cross the confirm line without approve()", () => {
+  const budget = createBudget({ confirmAboveUsd: 1 });
+  budget.reserve(0.9);
+  assert.throws(() => budget.reserve(0.2), /approve\(\)/);
+});
+
+test("released holds give the estimate back, and each hold closes once", () => {
+  const budget = createBudget({ hardStopUsd: 0.1 });
+  for (let i = 0; i < 10; i++) budget.reserve(0.05).release();
+  assert.equal(budget.spentUsd, 0);
+  const hold = budget.reserve(0.05);
+  hold.settle(null);
+  hold.release();
+  assert.equal(budget.spentUsd, 0.05);
+});
+
+test("raw bytes are labeled by their real type", async () => {
+  assert.match(await toImageUrl(new Uint8Array([0xff, 0xd8, 0xff])), /^data:image\/jpeg;/);
+  assert.match(await toImageUrl(PNG), /^data:image\/png;/);
+  await assert.rejects(toImageUrl(new Uint8Array([1, 2, 3, 4])), /Unrecognized/);
+});
+
+test("download refuses an expired job with a clear error", async () => {
+  await assert.rejects(
+    download({ id: "gen-vid-1-abc", polling_url: "/x", status: "completed", expires_at: 1 }, fast),
+    (err: MischiefError) => err.status === 410 && /new paid run/.test(err.message),
+  );
 });
 
 test("mapWithConcurrency keeps order and caps in-flight work", async () => {

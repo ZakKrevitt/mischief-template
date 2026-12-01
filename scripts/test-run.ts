@@ -1,7 +1,7 @@
 /**
  * Runs one sample image through mischief and writes the clip to media/.
  *
- *   npm run test-run                                  first image in samples/, 5 s, 480p
+ *   npm run test-run                                  first image in samples/, 3 s, 480p
  *   npm run test-run -- samples/street.jpg --resolution 720p --duration 3 --seed 7
  *   npm run test-run -- --prompt "slow push in, steam rising from the cup"
  *
@@ -30,7 +30,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     prompt: { type: "string" },
-    duration: { type: "string", default: "5" },
+    duration: { type: "string", default: "3" },
     resolution: { type: "string", default: "480p" },
     seed: { type: "string" },
   },

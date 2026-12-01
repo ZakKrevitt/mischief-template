@@ -11,9 +11,12 @@
  *
  * generate() does all three and reports cost and wall time.
  *
- * Model limits (from GET /api/v1/videos/models, confirmed by test calls, see AGENTS.md):
- *   image to video only, one first_frame image, 16:9 only, 480p or 720p,
- *   3 or 5 seconds, no audio, seed supported, no provider passthrough options.
+ * Model limits (from GET /api/v1/videos/models and the probe in scripts/probe.ts, see AGENTS.md):
+ *   image to video only: one first_frame image AND a text prompt, both required.
+ *   16:9 output only: 480p is 832x480, 720p is 1280x720, 16 fps. Other image shapes are
+ *   center-cropped to 16:9. 3 or 5 seconds (3.06 s or 5.06 s of video). No audio.
+ *   seed is accepted but not deterministic. No provider passthrough options.
+ *   A clip takes about 16 to 27 s. Outputs can be downloaded for 24 hours.
  */
 
 import { readFile } from "node:fs/promises";
@@ -59,11 +62,11 @@ export interface VideoJob {
 export interface MischiefRequest {
   /** Start image: a local file path, an https URL, a data: URL, or raw bytes. */
   image: string | Uint8Array;
-  /** Motion prompt. Describe the camera move and what moves, not what the image already shows. */
-  prompt?: string;
+  /** Motion prompt, required. Describe the camera move and what moves, not what the image already shows. */
+  prompt: string;
   duration?: Duration;
   resolution?: Resolution;
-  /** Same seed plus same inputs should give a similar clip. Not a guarantee. */
+  /** Accepted, but the probe found the same seed and inputs give different clips. Use it as a label, not for reproducibility. */
   seed?: number;
 }
 
@@ -90,8 +93,7 @@ export interface MischiefResult {
   estimatedCostUsd: number;
   /** Submit to downloaded, in milliseconds. */
   wallTimeMs: number;
-  request: Required<Omit<MischiefRequest, "image" | "seed" | "prompt">> &
-    Pick<MischiefRequest, "seed" | "prompt">;
+  request: Required<Omit<MischiefRequest, "image" | "seed">> & Pick<MischiefRequest, "seed">;
 }
 
 /** An error from OpenRouter, with the HTTP status and response body kept for debugging. */
@@ -107,7 +109,11 @@ export class MischiefError extends Error {
   }
 }
 
-export function estimateCostUsd(duration: Duration = 5, resolution: Resolution = "480p"): number {
+/** Same defaults as the API: 3 s at 480p. */
+export const DEFAULT_DURATION: Duration = 3;
+export const DEFAULT_RESOLUTION: Resolution = "480p";
+
+export function estimateCostUsd(duration: Duration = DEFAULT_DURATION, resolution: Resolution = DEFAULT_RESOLUTION): number {
   return round(duration * PRICE_PER_SECOND_USD[resolution]);
 }
 
@@ -115,6 +121,9 @@ export function estimateCostUsd(duration: Duration = 5, resolution: Resolution =
 export function validateRequest(req: MischiefRequest): void {
   if (req.image === undefined || req.image === "") {
     throw new MischiefError("mischief needs a start image: it is image to video only.");
+  }
+  if (typeof req.prompt !== "string" || req.prompt.trim() === "") {
+    throw new MischiefError("mischief needs a prompt: the API returns 400 without one. Describe the motion.");
   }
   if (req.duration !== undefined && !DURATIONS.includes(req.duration)) {
     throw new MischiefError(`duration must be one of ${DURATIONS.join(", ")} seconds, got ${req.duration}.`);
@@ -126,7 +135,7 @@ export function validateRequest(req: MischiefRequest): void {
 
 /** Turns a file path, URL or bytes into something the API accepts as an image_url. */
 export async function toImageUrl(image: string | Uint8Array): Promise<string> {
-  if (typeof image !== "string") return bytesToDataUrl(image, "image/png");
+  if (typeof image !== "string") return bytesToDataUrl(image, sniffMime(image));
   if (/^(https?:|data:)/i.test(image)) return image;
   const bytes = await readFile(image);
   return bytesToDataUrl(bytes, mimeFromPath(image));
@@ -138,8 +147,8 @@ export async function submit(req: MischiefRequest, opts: ClientOptions = {}): Pr
   const body = {
     model: MISCHIEF_MODEL,
     prompt: req.prompt,
-    duration: req.duration ?? 5,
-    resolution: req.resolution ?? "480p",
+    duration: req.duration ?? DEFAULT_DURATION,
+    resolution: req.resolution ?? DEFAULT_RESOLUTION,
     aspect_ratio: "16:9",
     seed: req.seed,
     frame_images: [
@@ -181,8 +190,13 @@ export async function poll(job: VideoJob, opts: ClientOptions = {}): Promise<Vid
   return current;
 }
 
-/** Step 3: download the finished MP4. */
+/** Step 3: download the finished MP4. Outputs stay available for about 24 hours after completion. */
 export async function download(job: VideoJob, opts: ClientOptions = {}): Promise<Uint8Array> {
+  if (job.expires_at !== undefined && job.expires_at * 1000 < Date.now()) {
+    throw new MischiefError(`Job ${job.id} expired at ${new Date(job.expires_at * 1000).toISOString()}. Generating it again is a new paid run.`, 410, undefined, job);
+  }
+  // unsigned_urls are on openrouter.ai (seen in the probe), so request() adds the key.
+  // If one ever pointed elsewhere, request() would fetch it without the key.
   const url = job.unsigned_urls?.[0] ?? `/api/v1/videos/${job.id}/content?index=0`;
   return withRetry(async () => {
     const res = await request(opts, url);
@@ -193,8 +207,8 @@ export async function download(job: VideoJob, opts: ClientOptions = {}): Promise
 /** Submit, poll and download one clip, and report what it cost and how long it took. */
 export async function generate(req: MischiefRequest, opts: ClientOptions = {}): Promise<MischiefResult> {
   const started = Date.now();
-  const duration = req.duration ?? 5;
-  const resolution = req.resolution ?? "480p";
+  const duration = req.duration ?? DEFAULT_DURATION;
+  const resolution = req.resolution ?? DEFAULT_RESOLUTION;
   const submitted = await submit({ ...req, duration, resolution }, opts);
   const done = await poll(submitted, opts);
   const video = await download(done, opts);
@@ -208,10 +222,25 @@ export async function generate(req: MischiefRequest, opts: ClientOptions = {}): 
   };
 }
 
+/** One clip's hold on the budget. Settle it with the real cost, or release it if nothing was billed. */
+export interface Reservation {
+  /** The clip finished: replace the estimate with the reported cost (null keeps the estimate). */
+  settle(actualUsd: number | null): void;
+  /** The submit was rejected or the job failed unbilled: give the estimate back. */
+  release(): void;
+}
+
 /**
- * A spend guard for kits that run many clips. Call reserve() before each submit.
- * It refuses anything that would pass hardStopUsd, and asks confirm() once when
- * the planned total passes confirmAboveUsd.
+ * A spend guard for kits that run many clips.
+ *
+ *   const budget = createBudget({ confirm: askUser });
+ *   await budget.approve(clips.length * estimateCostUsd(5, "480p"));   // asks once above $5
+ *   const hold = budget.reserve(estimate);                             // before each submit
+ *   try { const r = await generate(req); hold.settle(r.costUsd); }
+ *   catch (err) { hold.release(); throw err; }
+ *
+ * reserve() refuses anything past hardStopUsd, and refuses to cross confirmAboveUsd
+ * unless approve() was confirmed first, so a kit cannot skip the question by accident.
  */
 export function createBudget(opts: {
   confirmAboveUsd?: number;
@@ -235,16 +264,25 @@ export function createBudget(opts: {
         confirmed = true;
       }
     },
-    /** Reserve the estimate for one clip before submitting it. */
-    reserve(estimateUsd: number): void {
+    /** Hold the estimate for one clip before submitting it. */
+    reserve(estimateUsd: number): Reservation {
       if (spent + estimateUsd > hardStop) {
         throw new MischiefError(`Stopping: the next clip would take spend past the $${hardStop} hard stop.`);
       }
+      if (!confirmed && spent + estimateUsd > confirmAbove) {
+        throw new MischiefError(`Stopping: the next clip would take spend past $${confirmAbove}. Call approve() with the planned total first.`);
+      }
       spent = round(spent + estimateUsd);
-    },
-    /** Replace a reservation with the real cost once a clip finishes. */
-    settle(estimateUsd: number, actualUsd: number | null): void {
-      spent = round(spent - estimateUsd + (actualUsd ?? estimateUsd));
+      let open = true;
+      const close = (actualUsd: number) => {
+        if (!open) return;
+        open = false;
+        spent = round(spent - estimateUsd + actualUsd);
+      };
+      return {
+        settle: (actualUsd) => close(actualUsd ?? estimateUsd),
+        release: () => close(0),
+      };
     },
     get spentUsd() {
       return spent;
@@ -294,7 +332,7 @@ async function request(opts: ClientOptions, pathOrUrl: string, init: RequestInit
   return res;
 }
 
-/** Retries reads (poll, download) on 429 and 5xx. Never used for submit, which costs money. */
+/** Retries reads (poll, download) on 429, 5xx and network errors. Never used for submit, which costs money. */
 async function withRetry<T>(fn: () => Promise<T>, signal?: AbortSignal, attempts = 4): Promise<T> {
   for (let i = 1; ; i++) {
     try {
@@ -319,6 +357,15 @@ function errorMessage(text: string): string {
 
 function bytesToDataUrl(bytes: Uint8Array, mime: string): string {
   return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+}
+
+/** Detects JPEG, PNG and WebP from the first bytes. */
+export function sniffMime(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  throw new MischiefError("Unrecognized image bytes: use JPEG, PNG or WebP.");
 }
 
 function mimeFromPath(path: string): string {

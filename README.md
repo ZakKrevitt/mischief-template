@@ -12,12 +12,14 @@ A small, dependency-free TypeScript client for [tbc/mischief-1](https://openrout
 Add image-to-video generation to this project using tbc/mischief-1 on OpenRouter.
 Use https://github.com/ZakKrevitt/mischief-template as the reference implementation,
 especially src/mischief.ts (copy it in as-is) and AGENTS.md (the API facts and limits).
-mischief is image to video only: it needs one start image (first frame), is 16:9 only,
-and returns 3 or 5 second clips at 480p or 720p with no audio.
+mischief is image to video only: it needs one start image (first frame) and a prompt,
+both required. Output is 16:9 only (other image shapes are center-cropped), 3 or 5 seconds,
+480p (832x480) or 720p (1280x720), 16 fps, no audio. A seed is accepted but not repeatable.
 The API is async: POST /api/v1/videos, poll the returned polling_url until status is
 completed, then download /api/v1/videos/{id}/content?index=0.
 Read the key from OPENROUTER_API_KEY in .env and never hardcode it.
-Show the cost and wall time of each run (usage.cost on the completed job).
+Show the cost and wall time of each run (usage.cost on the completed job). A clip takes
+about 16 to 27 s. Download it within 24 hours.
 Never retry a submit automatically: each submit is a paid generation.
 ```
 
@@ -35,7 +37,7 @@ npm run test-run            # animates the first image in samples/
 Options:
 
 ```bash
-npm run test-run -- samples/street.jpg --resolution 720p --duration 3 --seed 7
+npm run test-run -- samples/orchard.jpg --resolution 720p --duration 3 --seed 7
 npm run test-run -- --prompt "slow push in, steam rising from the cup"
 ```
 
@@ -45,10 +47,10 @@ npm run test-run -- --prompt "slow push in, steam rising from the cup"
 import { generate } from "./src/mischief.ts";
 
 const clip = await generate({
-  image: "samples/street.jpg",        // path, https URL, data URL or bytes
-  prompt: "slow dolly left, people walking past",
-  duration: 5,                        // 3 or 5
-  resolution: "480p",                 // 480p or 720p
+  image: "samples/orchard.jpg",        // path, https URL, data URL or bytes
+  prompt: "slow dolly left, people walking past",   // required
+  duration: 5,                        // 3 or 5, default 3
+  resolution: "480p",                 // 480p or 720p, default 480p
 });
 // clip.video is the MP4, clip.costUsd and clip.wallTimeMs are the bill
 ```
@@ -63,11 +65,11 @@ const clip = await generate({
 | 5 s at 480p | $0.025 |
 | 5 s at 720p | $0.05 |
 
-Every run prints the cost reported by OpenRouter and the wall time, and appends them to `media/runs.jsonl`.
+Every run prints the cost reported by OpenRouter and the wall time, and appends them to `media/runs.jsonl`. A clip takes about 16 to 27 seconds.
 
 ## When not to use it
 
-mischief is for fast, cheap drafts: trying many motions on one image, previews, loops. It does not do text to video, portrait output, audio, clips longer than 5 seconds or anything above 720p. For the final take, use [Seedance](https://openrouter.ai/bytedance/seedance-2.0) on OpenRouter with the same start frame and prompt.
+mischief is for fast, cheap drafts: trying many motions on one image, previews, loops. It does not do text to video, portrait output (other shapes are center-cropped to 16:9), audio, clips longer than 5 seconds, anything above 720p or repeatable results from a seed. For the final take, use [Seedance](https://openrouter.ai/bytedance/seedance-2.0) on OpenRouter with the same start frame and prompt.
 
 ## Layout
 
