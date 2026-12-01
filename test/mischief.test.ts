@@ -184,3 +184,26 @@ test("mapWithConcurrency keeps order and caps in-flight work", async () => {
   assert.equal(peak, 2);
   assert.deepEqual(results.map((r) => (r.status === "fulfilled" ? r.value : "x")), [10, 20, "x", 40, 50]);
 });
+
+test("budget amounts must be finite and not negative, so a bad estimate cannot turn the guards off", async () => {
+  const budget = createBudget({ confirmAboveUsd: 5, hardStopUsd: 20, confirm: () => true });
+  await assert.rejects(budget.approve(NaN), /finite amount/);
+  await assert.rejects(budget.approve(-10), /finite amount/);
+  await assert.rejects(budget.approve(Infinity), /finite amount/);
+  assert.equal(budget.committedUsd, 0);
+  assert.throws(() => budget.reserve(NaN), /finite amount/);
+  assert.throws(() => budget.reserve(-1), /finite amount/);
+  assert.equal(budget.spentUsd, 0);
+  const hold = budget.reserve(1);
+  assert.throws(() => hold.settle(NaN), /finite amount/);
+  assert.throws(() => hold.settle(-1), /finite amount/);
+  hold.settle(0.5);
+  assert.equal(budget.spentUsd, 0.5);
+  assert.throws(() => budget.reserve(30), /hard stop/, "the guard still works after the rejected amounts");
+});
+
+test("estimateCostUsd throws on a duration or resolution the model does not support", () => {
+  assert.throws(() => estimateCostUsd(5, "1080p" as any), /480p, 720p/);
+  assert.throws(() => estimateCostUsd(4 as any, "480p"), /3, 5/);
+  assert.equal(estimateCostUsd(), 0.015);
+});

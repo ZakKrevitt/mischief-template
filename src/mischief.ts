@@ -149,6 +149,7 @@ export const DEFAULT_DURATION: Duration = 3;
 export const DEFAULT_RESOLUTION: Resolution = "480p";
 
 export function estimateCostUsd(duration: Duration = DEFAULT_DURATION, resolution: Resolution = DEFAULT_RESOLUTION): number {
+  validateRequest({ image: "-", prompt: "-", duration, resolution });
   return round(duration * PRICE_PER_SECOND_USD[resolution]);
 }
 
@@ -365,6 +366,7 @@ export interface Approval {
  *   catch (err) {
  *     const job = resumableJob(err);
  *     if (job) { const r = await resume(job); hold.settle(r.costUsd); }             // keep the hold open
+ *     // if resume() throws too, call hold.fail(thatError)
  *     else { hold.fail(err); throw err; }
  *   }
  *   batch.close();                                                                  // when the batch ends
@@ -403,6 +405,7 @@ export function createBudget(opts: {
      * are counted together. Call close() on the result when the batch ends.
      */
     async approve(plannedUsd: number): Promise<Approval> {
+      checkAmount(plannedUsd, "approve()");
       const total = totalWith(plannedUsd, "This batch");
       const state = { remaining: round(plannedUsd) };
       committed = round(committed + state.remaining);
@@ -431,6 +434,7 @@ export function createBudget(opts: {
 
     /** Hold the estimate for one clip before submitting it, drawing first from its batch's approval. */
     reserve(estimateUsd: number, approval?: Approval): Reservation {
+      checkAmount(estimateUsd, "reserve()");
       const state = approval ? approvals.get(approval) : undefined;
       const covered = state ? Math.min(state.remaining, estimateUsd) : 0;
       const extra = round(estimateUsd - covered);
@@ -452,7 +456,10 @@ export function createBudget(opts: {
         spent = round(spent - estimateUsd + actualUsd);
       };
       return {
-        settle: (actualUsd) => close(actualUsd ?? estimateUsd),
+        settle: (actualUsd) => {
+          if (actualUsd !== null) checkAmount(actualUsd, "settle()");
+          close(actualUsd ?? estimateUsd);
+        },
         release: () => close(0),
         fail: (err) => {
           const outcome = billingOutcome(err);
@@ -611,6 +618,13 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
       reject(signal.reason);
     }, { once: true });
   });
+}
+
+/** Budget amounts must be finite and not negative: NaN would turn every comparison off, a negative amount would raise the lines. */
+function checkAmount(usd: number, where: string): void {
+  if (typeof usd !== "number" || !Number.isFinite(usd) || usd < 0) {
+    throw new MischiefError(`${where} needs a finite amount of $0 or more, got ${usd}.`);
+  }
 }
 
 function round(usd: number): number {
