@@ -78,7 +78,8 @@ src/mischief.ts       the client: submit, poll, download, cost, budget, concurre
 scripts/test-run.ts   one sample through mischief, writes media/ and a cost log
 scripts/probe.ts      test calls that confirm the API facts in AGENTS.md
 scripts/check-keys.sh key check, also the pre-push hook
-samples/              start images (16:9)
+scripts/finish.sh     optional old-cartoon ffmpeg pass (npm run finish)
+samples/              start images (16:9) and STYLE.md, the sample art direction
 media/                clips and GIFs from test runs
 AGENTS.md             API facts and rules for coding agents
 PROMPT.md             the Copy for AI prompt

@@ -2,7 +2,7 @@
  * Runs one sample image through mischief and writes the clip to media/.
  *
  *   npm run test-run                                  first image in samples/, 3 s, 480p
- *   npm run test-run -- samples/street.jpg --resolution 720p --duration 3 --seed 7
+ *   npm run test-run -- samples/orchard.jpg --resolution 720p --duration 3 --seed 7
  *   npm run test-run -- --prompt "slow push in, steam rising from the cup"
  *
  * The prompt comes from --prompt, else from samples/<name>.txt next to the image, else a default.
