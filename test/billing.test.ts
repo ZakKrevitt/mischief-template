@@ -192,3 +192,21 @@ test("the batch guard counts network errors, ignores free failures, and stops at
   assert.equal(keyGuard.failed(new MischiefError("no auth", 401, undefined, undefined, "submit")), true);
   assert.throws(() => createBatchGuard({ serverErrorsInRow: 0 }), /whole number/);
 });
+
+test("the batch guard also stops an on-and-off outage and a 429 storm", () => {
+  const serverError = new MischiefError("bad gateway", 502, undefined, undefined, "submit");
+  const guard = createBatchGuard();
+  // Fail, fail, succeed never trips "in a row", so the total cap stops it at the 5th billable failure.
+  const pattern = [false, false, true, false, false, true, false];
+  const stops = pattern.map((ok) => (ok ? (guard.succeeded(), false) : guard.failed(serverError)));
+  assert.deepEqual(stops, [false, false, false, false, false, false, true]);
+
+  const rateLimited = new MischiefError("rate limited", 429, undefined, undefined, "submit");
+  const rl = createBatchGuard();
+  assert.equal(rl.failed(rateLimited), false);
+  assert.equal(rl.failed(rateLimited), false);
+  assert.equal(rl.failed(rateLimited), true, "3 rate limits in a row stop the batch");
+  const free = createBatchGuard({ mayBeBilledTotal: 1 });
+  assert.equal(free.failed(rateLimited), false, "a 429 is free, so it does not count toward the billable total");
+  assert.throws(() => createBatchGuard({ mayBeBilledTotal: 0 }), /mayBeBilledTotal/);
+});
