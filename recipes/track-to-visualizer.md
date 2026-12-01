@@ -12,11 +12,10 @@ one, and gets a 16:9 video whose clips cut on the beat.
 Use https://github.com/ZakKrevitt/mischief-beat-cutter as the reference implementation,
 especially src/beat_cutter/mischief.py (copy it in as-is), music.py, beats.py, render.py and
 AGENTS.md.
-The Python client has Budget (approve, reserve, settle) and map_with_concurrency, but no batch
-guard: port createBatchGuard's rule from https://github.com/ZakKrevitt/mischief-template
-AGENTS.md (stop on 401/402/403, after 3 submit failures in a row from 5xx, network or 429, or
-after 5 possibly billed submit failures in the batch). Where the rules below name
-createBudget and createBatchGuard in src/mischief.ts, use those Python equivalents.
+The Python client has map_with_concurrency, but no batch guard: port createBatchGuard's rule
+from https://github.com/ZakKrevitt/mischief-template AGENTS.md (stop on 401/402/403, after 3
+submit failures in a row from 5xx, network or 429, or after 5 possibly billed submit failures
+in the batch). Where the rules below name createBatchGuard in src/mischief.ts, use that port.
 Steps:
 1. Track: the user uploads one, or a chat model turns their description into a music prompt
    (name the tempo and ask for the kick from the first bar, so the beat grid is clean) and
@@ -53,9 +52,8 @@ mischief limits: image to video only, every clip needs a start image AND a promp
 16 fps, no audio, no last_frame, seed not repeatable. The async video API: POST
 /api/v1/videos, poll the returned polling_url until status is completed, then download
 /api/v1/videos/{id}/content?index=0 within 24 hours.
-Read the key from OPENROUTER_API_KEY in .env and never hardcode it. Before spending,
-show an estimate for the whole run, broken down by step; confirm above $5 and stop hard at
-$20 (createBudget and createBatchGuard in src/mischief.ts), with at most 3 video jobs at once.
+Read the key from OPENROUTER_API_KEY in .env and never hardcode it. Run at most 3
+video jobs at once, and stop a batch when createBatchGuard in src/mischief.ts says so.
 Save each job id as soon as it is submitted, and cache every paid output by a hash of its
 inputs so a rerun never pays twice. Show the cost and wall time of every call and the total.
 Never retry a paid submit automatically.

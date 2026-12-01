@@ -31,7 +31,7 @@ The shared base for the mischief starter kits. It has no app of its own. It hold
 | Wall time | 16 to 27 s per clip, submit to download | probe |
 | Output lifetime | Download URLs expire after 24 hours | probe |
 
-So a 5 second clip costs $0.025 at 480p and $0.05 at 720p. A 3 second 480p draft costs $0.015.
+So a 5 second clip costs $0.025 at 480p and $0.05 at 720p. A 3 second 480p draft costs $0.015. For a final take, `bytedance/seedance-2.0` costs about $0.76 for 5 s at 720p (OpenRouter, 2026-12-01).
 
 What returns a 400 at submit, at no cost: a duration other than 3 or 5, any aspect ratio other than 16:9, a resolution other than 480p or 720p, a missing image, a missing prompt, and a `last_frame` image.
 
@@ -75,9 +75,9 @@ Job fields worth knowing: `status_detail` (`submitting`, `queued_at_provider`, `
 - In a batch, use `createBatchGuard()`: call `guard.succeeded()` after each clip, and stop the batch when `guard.failed(err)` returns true. It stops on any `shouldStopBatch` error; after 3 submits in a row that failed with a 5xx, a network error or a 429 (an outage or a rate-limit storm); and after 5 submit failures in the batch that may have been billed (5xx or network), so an on-and-off outage stops too. Other free failures (a 400, or a job that ended `failed`) neither count nor reset the run. With 3 clips in flight, expect up to 5 failed submits before the stop takes effect.
 - Validate duration and resolution before submitting (`validateRequest`). The API would reject them anyway, but a local error is clearer.
 - Show cost and wall time for every run. Use `usage.cost` when present, the price table otherwise.
-- Kits that run many clips use `createBudget` (confirm above $5, hard stop at $20) and `mapWithConcurrency` with a limit of 3. Call `const batch = await approve(plannedTotal)` once before the batch, `reserve(estimate, batch)` before each submit, then `settle(cost)` when the clip finishes, and `batch.close()` when the batch ends (also when it stops early). `approve()` commits the whole batch at once, so overlapping batches are counted together and an approved clip is never refused later. `reserve()` without an approval refuses to cross the confirm line.
-- When a clip fails, check `resumableJob(err)` first. If it returns a job, keep the hold open, call `resume(job)`, then `settle(result.costUsd)`. Call `fail(err)` only when there is nothing to resume; `fail()` closes the hold, so a later `settle()` is ignored. Once confirmed, the session is not asked again below the hard stop. The budget counts one process only, so the hard stop does not add up across reruns.
-- `fail(err)` follows OpenRouter's billing rules (`billingOutcome(err)`): a 4xx on submit, an error before submit, or a job that ended `failed`, `cancelled` or `expired` releases the hold. A 5xx or network error on submit (the job may have started), a poll timeout or error, or a download error after completion keeps it. A failed job can still be charged in rare cases (moderation), so check https://openrouter.ai/activity before assuming a retry is free.
+- Run batches with `mapWithConcurrency(items, 3, fn)`: at most 3 clips in flight.
+- When a clip fails, check `resumableJob(err)` first. If it returns a job, call `resume(job)` instead of submitting again; resuming never pays twice.
+- `billingOutcome(err)` follows OpenRouter's billing rules: a 4xx on submit, an error before submit, or a job that ended `failed`, `cancelled` or `expired` is `not_billed`. A 5xx or network error on submit (the job may have started), a poll timeout or error, or a download error after completion is `may_be_billed`. Use it to count failed clips in the run's cost total and to word error messages. A failed job can still be charged in rare cases (moderation), so check https://openrouter.ai/activity before assuming a retry is free.
 - The key comes from `OPENROUTER_API_KEY` in `.env`. The client sends it only to openrouter.ai and its https subdomains (regional hosts), never to signed storage URLs. If a host refuses it, polls fall back to `/api/v1/videos/{id}` and downloads to `/api/v1/videos/{id}/content`, then the signed `urls[0]`.
 - Always send a prompt. The client refuses a request without one, because the API returns 400.
 - Do not promise reproducible clips from a seed. To keep a take, keep the MP4.

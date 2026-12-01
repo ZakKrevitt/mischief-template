@@ -25,8 +25,7 @@ mischief limits: image to video only, every clip needs a start image AND a promp
 3 or 5 s, 480p (832x480) or 720p (1280x720), 16 fps, no audio, seed not repeatable.
 The API is async: POST /api/v1/videos, poll the polling_url until completed, then download
 /api/v1/videos/{id}/content?index=0 within 24 hours. Read the key from OPENROUTER_API_KEY in
-.env and never hardcode it. Run at most 3 clips at once; estimate the batch, confirm above $5,
-stop hard at $20. Show the cost and wall time of every clip and the total. Never retry a
+.env and never hardcode it. Run at most 3 clips at once. Show the cost and wall time of every clip and the total. Never retry a
 submit automatically: each submit is a paid generation.
 ```
 
