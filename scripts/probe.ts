@@ -13,6 +13,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
+import { publicJob, runProbeCases } from "./probe-results.ts";
 import {
   MISCHIEF_MODEL,
   MischiefError,
@@ -67,7 +68,7 @@ const cases: Case[] = [
   { name: "seed 42 run B", paid: true, body: { ...base, duration: 3, resolution: "480p", seed: 42, frame_images: frame(landscapeData) } },
 ];
 
-const results = await Promise.all(cases.map(runCase));
+const results = await runProbeCases(cases, runCase);
 await writeFile(join(out, "results.json"), JSON.stringify(results, null, 2));
 console.table(results.map(({ name, outcome, http, cost_usd, wall_s, video }) => ({ name, outcome, http, cost_usd, wall_s, video: video ? `${video.width}x${video.height} ${video.duration_s}s ${video.fps}fps` : "" })));
 const total = results.reduce((sum, r) => sum + (r.cost_usd ?? 0), 0);
@@ -94,14 +95,14 @@ async function runCase(c: Case) {
     const file = join(out, `${slug}.mp4`);
     await writeFile(file, bytes);
     return {
-      name: c.name, outcome: "completed", http: res.status, job: done.id, submit_response: submitted,
+      name: c.name, outcome: "completed", http: res.status, job: done.id, submit_response: publicJob(submitted),
       final_keys: Object.keys(done), has_signed_urls: Boolean(done.urls?.length), expires_at: done.expires_at ?? null,
       cost_usd: done.usage?.cost ?? null, wall_s: secs(started), statuses: dedupe(statuses),
       bytes: bytes.length, md5: execFileSync("md5sum", [file]).toString().split(" ")[0], video: probeVideo(file),
     };
   } catch (err) {
     const e = err as MischiefError;
-    return { name: c.name, outcome: "failed", http: e.status ?? null, error: String(e.message).slice(0, 400), job_state: e.job ?? null, cost_usd: e.job?.usage?.cost ?? null, wall_s: secs(started) };
+    return { name: c.name, outcome: "failed", http: e.status ?? null, error: String(e.message).replace(/https?:\/\/\S+/g, "[URL redacted]").slice(0, 400), job_state: publicJob(e.job), cost_usd: e.job?.usage?.cost ?? null, wall_s: secs(started) };
   }
 }
 
